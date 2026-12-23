@@ -1,4 +1,5 @@
 #import <UIKit/UIKit.h>
+#import "MRBrowser.h"
 
 #import "MRStore.h"
 
@@ -13,8 +14,7 @@
     NSError *error = nil;
     self.store = [[MRStore alloc] initWithFolder:@"/var/mobile/Documents/MangaPadTest" error:&error];
     if (!self.store) NSLog(@"Unable to open test state: %@", error);
-    UIViewController *root = [[UIViewController alloc] init];
-    root.view.backgroundColor = [UIColor whiteColor];
+    UIViewController *root = MRRoot(self.store);
     self.window = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
     self.window.rootViewController = root;
     [self.window makeKeyAndVisible];

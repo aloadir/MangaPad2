@@ -1,4 +1,4 @@
-name: Stage 2 core
+name: MangaPad core and catalog
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
@@ -16,3 +16,13 @@ jobs:
       - run: |
           clang -fobjc-arc -Wall -ISources Sources/MRCore.c Sources/MRModels.m Sources/MRStore.m Tests/store.m -framework Foundation -o "$RUNNER_TEMP/store"
           "$RUNNER_TEMP/store"
+
+      - name: Test the four providers using offline fixtures
+        run: |
+          SDK=$(xcrun --sdk macosx --show-sdk-path)
+          clang -fobjc-arc -Wall -ISources -I"$SDK/usr/include/libxml2" Sources/MRCore.c Sources/MRModels.m Sources/MRStore.m Sources/MRCatalog.m Tests/catalog.m -framework Foundation -lxml2 -o "$RUNNER_TEMP/catalog"
+          "$RUNNER_TEMP/catalog"
+      - name: Check UIKit sources with the runner's iPhone SDK
+        run: |
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          xcrun --sdk iphoneos clang -target arm64-apple-ios15.0 -isysroot "$SDK" -I"$SDK/usr/include/libxml2" -fobjc-arc -fblocks -fsyntax-only Sources/*.m

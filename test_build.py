@@ -21,8 +21,12 @@ class StageOne(unittest.TestCase):
             self.assertEqual(info["MinimumOSVersion"], "9.0")
             self.assertEqual(info["UIDeviceFamily"], [2])
             sizes = [int.from_bytes(p.read_bytes()[16:20], "big")
-                     for p in binary.parent.glob("*.png")]
+                     for p in binary.parent.glob("Icon-*.png")]
             self.assertEqual(sorted(sizes), [29, 40, 58, 76, 80, 152])
+            for name in ("library","sources","files","updates","settings"):
+                for tag in ("","@2x"):
+                    self.assertTrue((binary.parent/(name+tag+".png")).is_file())
+            self.assertIn("2.0~stage3-1", (stage/"DEBIAN/control").read_text())
             for name in ("postinst", "postrm"):
                 script = stage / "DEBIAN" / name
                 subprocess.check_call(["sh", "-n", script])

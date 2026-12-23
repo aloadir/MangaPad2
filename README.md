@@ -6,13 +6,38 @@ A native Objective-C manga reader for the jailbroken iPad 2 on iOS 9.3.5.
 
 Start with the [approved V2 specification](MangaPad-V2.md). It governs scope, source selection, data storage and stage order. The [original blueprint](MangaPad_blueprint.md) preserves the detailed device constraints, UI behavior, build instructions and known issues. Where they differ, follow V2. In particular, leave 1.3.0 data untouched, skip migration, exclude MangaDire and use the official Catalog API for the new Comick provider.
 
+## Stage 3 · Catalog test
+
+Build 2.0~stage3-1 adds Library, Online Sources, Files, Updates and Settings. Sources start disabled. Tap a source, enable it, then tap Browse. Saving a series stores only its ID, slug, source and title. Chapter taps request metadata and show the page count. Image rendering comes in Stage 4. Files lists local names and Updates explains the pending update checks.
+
+| Source | Test focus |
+| --- | --- |
+| MangaDex | Title search, language and rating filters, external releases, Data Saver metadata |
+| Comick | [Official Catalog API](https://api.comick.dev/docs/) only. Search by title, fetch details by slug, list chapters by comic HID and resolve image metadata by chapter HID. No accounts or OAuth. |
+| BRScans | Test Portuguese, original and textless variants independently. A missing variant returns no pages. |
+| Weeb Central | Online only. Check clean titles, full chapter list and page count. |
+
+All four adapters require on-device verification. Catalog requests run one at a time. The build rejects redirects and caps catalog responses at 12 MiB. It honors a cooldown for HTTP 429 and a rolling 35 requests per minute for MangaDex At-Home. HTML changes, unavailable titles, TLS and provider restrictions can affect results. No access challenges are bypassed.
+
+### HTTPS options
+
+The existing build command uses the device's native HTTPS stack when MR_NETWORK is unset. iOS 9's older trust roots or TLS support may reject modern endpoints. For the V2 transport, prepare the pinned static curl, mbedTLS and zlib dependencies outside Git with the original SDK and Linux cross tools. The one-time helper needs cmake, ninja, git, curl and LLVM tools on PATH. It downloads the Mozilla CA bundle from curl.se. This cross-build still needs verification on the Linux build machine.
+
+```sh
+export SDKROOT="$HOME/Development/SDKs/iPhoneOS9.3.sdk"
+export MR_NETWORK="$HOME/Development/MangaPadNetwork"
+python3 network.py && python3 build_ios9.py
+```
+
+Keep MR_NETWORK set to reuse those libraries. Neither transport disables certificate checks.
+
 ## Stage 2 · Core tests
 
 The owner ran the full Linux suite on Debian x86-64 at commit 267c592 with MR_TEST32=1. All seven tests passed with no skips, including the 32-bit core and ZIP64 checks. The separate Foundation test covers source settings, progress and backup recovery. Its result is still pending.
 
 Stage 1 build 20e5be8 installed and opened on the owner's iPad. The owner confirmed coexistence, an intact original library, background and resume, and the test Manga directory. Preservation after uninstall remains unverified.
 
-No new device package is required at this stage. The app still opens a white window. Run the Linux tests from the repository root with Python 3.9+, a C compiler, zlib headers, binutils and dpkg-deb.
+Run the Linux tests from the repository root with Python 3.9+, a C compiler, zlib headers, binutils and dpkg-deb.
 
 ```sh
 python3 -m unittest -v
@@ -46,10 +71,12 @@ dpkg-deb --contents MangaPadTest.deb
 
 Only install a package from a successful build. Confirm the package ID is io.github.mangapad.test and the executable is /Applications/MangaPadTest.app/MangaPadTest with mode 755.
 
-## Device acceptance
+## Stage 3 device acceptance
 
-1. Install MangaPadTest.deb with Filza. Confirm MangaPad Test appears alongside the existing app.
-2. Open the test app, background it, resume it and relaunch it. Check that the white window remains responsive to app switching.
-3. Verify /var/mobile/Documents/MangaPadTest/Manga exists and belongs to mobile. Confirm the original library is unchanged.
-4. Remove only MangaPad Test and verify documents remain. Record the tested commit, iOS version and any launch or install failures.
+1. Install the test package with Filza. Check that only MangaPad Test updates and the original library stays intact.
+2. Open all five tabs, rotate the iPad and change the interface language. Check English and Brazilian Portuguese tab titles after relaunch.
+3. Enable one source at a time. Browse, search, view details, save a series, open a chapter and verify page count or an explicit unavailable message. Try pagination where available.
+4. Force quit and reopen. Check that favorites and source choices persist. Disable the source and confirm its saved series remains. Re-enable, then remove the favorite.
+5. Repeat with the other three sources. Report the source, title, chapter and error for a failed request. Test offline and retry after reconnecting.
 
+Run the **MangaPad core and catalog** workflow from Actions for the native store and parser fixtures and a UIKit syntax check. The modern SDK check complements the armv7 build on Linux.

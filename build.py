@@ -17,9 +17,10 @@ def prepare(stage):
     deb = stage / "DEBIAN"
     app.mkdir(parents=True)
     deb.mkdir()
+    icons.tabs(app)
     info = dict(CFBundleIdentifier=ID, CFBundleName=NAME,
                 CFBundleDisplayName="MangaPad Test", CFBundleExecutable=NAME,
-                CFBundlePackageType="APPL", CFBundleVersion="1",
+                CFBundlePackageType="APPL", CFBundleVersion="3",
                 CFBundleShortVersionString="2.0", MinimumOSVersion="9.0",
                 UIDeviceFamily=[2], UIRequiredDeviceCapabilities=["armv7"],
                 UISupportedInterfaceOrientations=["UIInterfaceOrientation" + x for x in
@@ -30,12 +31,12 @@ def prepare(stage):
     (app / "Info.plist").write_bytes(plistlib.dumps(info))
     (deb / "control").write_text(f"""Package: {ID}
 Name: MangaPad Test
-Version: 2.0~stage1-1
+Version: 2.0~stage3-1
 Architecture: iphoneos-arm
 Maintainer: MangaPad
 Section: Applications
 Depends: firmware (>= 9.0)
-Description: MangaPad V2 launch test for iPad
+Description: MangaPad V2 catalog test for iPad
 """)
     for name in ("postinst", "postrm"):
         script = deb / name
@@ -67,12 +68,24 @@ def build():
     with tempfile.TemporaryDirectory() as tmp:
         stage = Path(tmp) / "package"
         binary = prepare(stage)
+        transport = []
+        if os.getenv("MR_NETWORK"):
+            prefix = Path(os.environ["MR_NETWORK"]).resolve()
+            shutil.copyfile(prefix/"cacert.pem", binary.parent/"cacert.pem")
+            transport = ["-DMR_CURL", "-I"+str(prefix/"include"), ROOT/"Sources/MRClock.c",
+                         *(prefix/"lib"/("lib"+lib+".a") for lib in ("curl","mbedtls","mbedx509","mbedcrypto","z")),
+                         "-framework", "Security", "-framework", "SystemConfiguration"]
+        else:
+            print("Using iOS system HTTPS. Set MR_NETWORK for curl and mbedTLS.")
         subprocess.check_call(["clang", "-target", "armv7-apple-ios9.0",
             "-isysroot", sdk, "-fuse-ld=" + shutil.which(linker),
             "-O2", "-fobjc-arc", "-fobjc-exceptions", "-Wshorten-64-to-32",
             "-Wformat", "-Wl,-dead_strip", "-Wl,-sdk_version,9.3", "-Wl,-pie",
             ROOT / "Sources/main.m", ROOT / "Sources/MRModels.m",
-            ROOT / "Sources/MRStore.m", ROOT / "Sources/MRCore.c", "-framework", "UIKit", "-framework",
+            ROOT / "Sources/MRStore.m", ROOT / "Sources/MRCore.c",
+            ROOT / "Sources/MRBrowser.m", ROOT / "Sources/MRCatalog.m",
+            ROOT / "Sources/MRHTTP.m", ROOT / "Sources/MRTransfer.m",
+            "-I"+str(sdk/"usr/include/libxml2"), "-lxml2", *transport, "-framework", "UIKit", "-framework",
             "Foundation", "-o", binary])
         ent = Path(tmp) / "entitlements.plist"
         ent.write_bytes(plistlib.dumps({"application-identifier": ID,

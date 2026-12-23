@@ -19,6 +19,11 @@ static NSMutableDictionary *decode(NSData *data) {
                      [defaults[key] isKindOfClass:NSDictionary.class] ? NSDictionary.class : NSNumber.class;
         if (![obj[key] isKindOfClass:type]) return nil;
     }
+    for (NSDictionary *item in obj[@"library"]) {
+        if (![item isKindOfClass:NSDictionary.class]) return nil;
+        for (NSString *key in @[@"key",@"id",@"source",@"title",@"slug"])
+            if (![item[key] isKindOfClass:NSString.class]) return nil;
+    }
     if (!modeOK(obj[@"settings"][@"mode"]) || ![obj[@"settings"][@"twoUp"] isKindOfClass:NSNumber.class]) return nil;
     for (NSString *key in obj[@"sourceSettings"])
         if (![MRSourceRegistry validSettings:obj[@"sourceSettings"][key] source:key]) return nil;
@@ -66,6 +71,25 @@ static NSMutableDictionary *decode(NSData *data) {
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(saveLater) object:nil];
     _dirty = YES;
     [self performSelector:@selector(saveLater) withObject:nil afterDelay:1];
+}
+- (void)setLanguage:(NSString *)language {
+    if (![@[@"pt-br",@"en"] containsObject:language]) return;
+    _state[@"settings"][@"uiLang"]=language;
+    [self changed];
+}
+- (BOOL)favorite:(NSDictionary *)series source:(NSString *)source remove:(BOOL)remove {
+    MRSeries *model=[MRSeries new];
+    model.sourceId=source;
+    model.ident=series[@"id"];
+    NSString *key=model.key;
+    if (!key || ![MRSourceRegistry sources][source] || ![series[@"title"] length]) return NO;
+    NSMutableArray *library=_state[@"library"];
+    for (NSDictionary *entry in library.copy)
+        if ([entry[@"key"] isEqual:key]) [library removeObject:entry];
+    if (!remove) [library insertObject:@{@"key":key,@"source":source,@"id":model.ident,
+        @"title":series[@"title"],@"slug":series[@"slug"] ?: @"",@"kind":@"remote"} atIndex:0];
+    [self changed];
+    return YES;
 }
 - (void)saveLater {
     NSError *error=nil;
