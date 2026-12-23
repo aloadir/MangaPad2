@@ -86,7 +86,7 @@ def build():
             ROOT / "Sources/MRBrowser.m", ROOT / "Sources/MRCatalog.m",
             ROOT / "Sources/MRHTTP.m", ROOT / "Sources/MRTransfer.m",
             "-I"+str(sdk/"usr/include/libxml2"), "-lxml2", *transport, "-framework", "UIKit", "-framework",
-            "Foundation", "-o", binary])
+            "Foundation", "-framework", "CFNetwork", "-o", binary])
         ent = Path(tmp) / "entitlements.plist"
         ent.write_bytes(plistlib.dumps({"application-identifier": ID,
             "platform-application": True, "com.apple.private.security.no-container": True}))
