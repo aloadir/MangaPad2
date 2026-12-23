@@ -71,7 +71,8 @@ def build():
             "-isysroot", sdk, "-fuse-ld=" + shutil.which(linker),
             "-O2", "-fobjc-arc", "-fobjc-exceptions", "-Wshorten-64-to-32",
             "-Wformat", "-Wl,-dead_strip", "-Wl,-sdk_version,9.3", "-Wl,-pie",
-            ROOT / "Sources/main.m", "-framework", "UIKit", "-framework",
+            ROOT / "Sources/main.m", ROOT / "Sources/MRModels.m",
+            ROOT / "Sources/MRStore.m", ROOT / "Sources/MRCore.c", "-framework", "UIKit", "-framework",
             "Foundation", "-o", binary])
         ent = Path(tmp) / "entitlements.plist"
         ent.write_bytes(plistlib.dumps({"application-identifier": ID,
