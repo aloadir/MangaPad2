@@ -22,6 +22,7 @@ static NSDictionary *row(NSString *title, NSString *note, NSString *action) {
 @property(copy) NSString *problem;
 @property(strong) UISearchBar *bar;
 @property(strong) NSDictionary *selectedChapter;
+@property(copy) NSDictionary *lastSettings;
 @end
 
 @implementation MRBrowser
