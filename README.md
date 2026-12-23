@@ -8,6 +8,8 @@ Start with the [approved V2 specification](MangaPad-V2.md). It governs scope, so
 
 ## Stage 2 · Core tests
 
+The owner ran the full Linux suite on Debian x86-64 at commit 267c592 with MR_TEST32=1. All seven tests passed with no skips, including the 32-bit core and ZIP64 checks. The separate Foundation test covers source settings, progress and backup recovery. Its result is still pending.
+
 Stage 1 build 20e5be8 installed and opened on the owner's iPad. The owner confirmed coexistence, an intact original library, background and resume, and the test Manga directory. Preservation after uninstall remains unverified.
 
 No new device package is required at this stage. The app still opens a white window. Run the Linux tests from the repository root with Python 3.9+, a C compiler, zlib headers, binutils and dpkg-deb.
