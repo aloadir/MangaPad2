@@ -1,7 +1,7 @@
 """Run SDKROOT=/path/to/iPhoneOS9.3.sdk python3 build.py on Linux."""
+import icons
 import os
 import plistlib
-import re
 import shutil
 import subprocess
 import tempfile
@@ -24,6 +24,9 @@ def prepare(stage):
                 UIDeviceFamily=[2], UIRequiredDeviceCapabilities=["armv7"],
                 UISupportedInterfaceOrientations=["UIInterfaceOrientation" + x for x in
                     ("Portrait", "PortraitUpsideDown", "LandscapeLeft", "LandscapeRight")])
+    info["UIViewControllerBasedStatusBarAppearance"] = True
+    info["CFBundleIcons~ipad"] = {"CFBundlePrimaryIcon": {
+        "CFBundleIconFiles": icons.generate(app)}}
     (app / "Info.plist").write_bytes(plistlib.dumps(info))
     (deb / "control").write_text(f"""Package: {ID}
 Name: MangaPad Test
@@ -38,7 +41,7 @@ Description: MangaPad V2 launch test for iPad
         script = deb / name
         body = "#!/bin/sh\nset -e\n"
         if name == "postinst":
-            body += """base=/var/mobile/Documents/MangaPadTest
+            body += f"""base=/var/mobile/Documents/{NAME}
 mkdir -p "$base/Manga"
 chown 501:501 "$base" "$base/Manga"
 """
@@ -50,7 +53,12 @@ chown 501:501 "$base" "$base/Manga"
 def build():
     sdk = Path(os.getenv("SDKROOT", "iPhoneOS9.3.sdk")).resolve()
     linker = os.getenv("LD_IOS", "arm-apple-darwin11-ld")
-    missing = [x for x in ("clang", linker, "otool", "nm", "ldid", "dpkg-deb")
+    def cross(tool):
+        prefixed = "arm-apple-darwin11-" + tool
+        return prefixed if shutil.which(prefixed) else tool
+
+    otool, nm = cross("otool"), cross("nm")
+    missing = [x for x in ("clang", linker, otool, nm, "ldid", "dpkg-deb")
                if not shutil.which(x)]
     if not (sdk / "System/Library/Frameworks/UIKit.framework").is_dir():
         missing.append(str(sdk))
@@ -70,19 +78,30 @@ def build():
             "platform-application": True, "com.apple.private.security.no-container": True}))
         subprocess.check_call(["ldid", "-I" + ID, "-S" + str(ent), binary])
         binary.chmod(0o755)
-        header = subprocess.check_output(["otool", "-hvl", binary], text=True)
-        for pattern in (r"ARM\s+V7\b", r"\bPIE\b", r"LC_VERSION_MIN_IPHONEOS\s+cmdsize \d+\s+version 9\.0\b\s+sdk 9\.3\b"):
-            if not re.search(pattern, header, re.I):
-                raise SystemExit("Unexpected Mach-O header: " + pattern)
-        imports = subprocess.check_output(["nm", "-u", binary], text=True)
-        if re.search(r"_(clock_gettime|getentropy|objc_alloc_init|objc_opt_class)\b", imports):
-            raise SystemExit("Incompatible iOS imports")
+        header = subprocess.check_output([otool, "-hvl", binary], text=True)
+        imports = subprocess.check_output([nm, "-u", binary], text=True)
         hashes = subprocess.check_output(["ldid", "-h", binary], text=True)
-        if not re.search(r"sha1=[a-f0-9]{40}\b", hashes, re.I):
-            raise SystemExit("Verify SHA-1 signature before packaging")
-        subprocess.check_call(["dpkg-deb", "--root-owner-group", "--uniform-compression",
-                               "-Zgzip", "-b", stage, ROOT / "MangaPadTest.deb"])
+        validate(header, imports, hashes)
+        package(stage, ROOT / "MangaPadTest.deb")
+
+
+def package(stage, output):
+    subprocess.check_call(["dpkg-deb", "--root-owner-group", "--uniform-compression",
+                           "-Zgzip", "-b", stage, output], env=dict(os.environ, TMPDIR=str(stage.parent)))
+
+
+def validate(header, imports, hashes):
+    import re
+    for pattern in (r"\bARM\s+V7\b", r"\bPIE\b",
+                    r"LC_VERSION_MIN_IPHONEOS\s+cmdsize \d+\s+version 9\.0(?:\.0)?\s+sdk 9\.3(?:\.0)?(?=\s|$)"):
+        if not re.search(pattern, header, re.I):
+            raise ValueError("Unexpected Mach-O header: " + pattern)
+    if re.search(r"_(clock_gettime|getentropy|objc_alloc_init|objc_opt_class|os_unfair_lock\w*)\b", imports):
+        raise ValueError("Incompatible iOS imports")
+    if not re.search(r"sha1=[a-f0-9]{40}\b", hashes, re.I):
+        raise ValueError("Missing SHA-1 signature")
 
 
 if __name__ == "__main__":
     build()
+
