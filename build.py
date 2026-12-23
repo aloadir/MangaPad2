@@ -20,7 +20,7 @@ def prepare(stage):
     icons.tabs(app)
     info = dict(CFBundleIdentifier=ID, CFBundleName=NAME,
                 CFBundleDisplayName="MangaPad Test", CFBundleExecutable=NAME,
-                CFBundlePackageType="APPL", CFBundleVersion="3",
+                CFBundlePackageType="APPL", CFBundleVersion="4",
                 CFBundleShortVersionString="2.0", MinimumOSVersion="9.0",
                 UIDeviceFamily=[2], UIRequiredDeviceCapabilities=["armv7"],
                 UISupportedInterfaceOrientations=["UIInterfaceOrientation" + x for x in
@@ -31,7 +31,7 @@ def prepare(stage):
     (app / "Info.plist").write_bytes(plistlib.dumps(info))
     (deb / "control").write_text(f"""Package: {ID}
 Name: MangaPad Test
-Version: 2.0~stage3-1
+Version: 2.0~stage3-2
 Architecture: iphoneos-arm
 Maintainer: MangaPad
 Section: Applications

@@ -8,7 +8,7 @@ Start with the [approved V2 specification](MangaPad-V2.md). It governs scope, so
 
 ## Stage 3 · Catalog test
 
-Build 2.0~stage3-1 adds Library, Online Sources, Files, Updates and Settings. Sources start disabled. Tap a source, enable it, then tap Browse. Saving a series stores only its ID, slug, source and title. Chapter taps request metadata and show the page count. Image rendering comes in Stage 4. Files lists local names and Updates explains the pending update checks.
+Build 2.0~stage3-2 adds Library, Online Sources, Files, Updates and Settings. Sources start disabled. Tap a source, enable it, then tap Browse. Saving a series stores only its ID, slug, source and title. Chapter taps request metadata and show the page count. Image rendering comes in Stage 4. Files lists local names and Updates explains the pending update checks.
 
 | Source | Test focus |
 | --- | --- |
@@ -18,6 +18,14 @@ Build 2.0~stage3-1 adds Library, Online Sources, Files, Updates and Settings. So
 | Weeb Central | Online only. Check clean titles, full chapter list and page count. |
 
 All four adapters require on-device verification. Catalog requests run one at a time. The build rejects redirects and caps catalog responses at 12 MiB. It honors a cooldown for HTTP 429 and a rolling 35 requests per minute for MangaDex At-Home. HTML changes, unavailable titles, TLS and provider restrictions can affect results. No access challenges are bypassed.
+
+### Retesting the first device report
+
+The owner verified launch, all five tabs, rotation, Brazilian Portuguese, source enablement and Comick search on stage3-1. MangaDex TLS, BRScans DNS and a Comick 403 prevented full browsing verification.
+
+In stage3-2, select a Comick result and tap **Save / Salvar** even if details or chapters fail. Check **Library / Biblioteca**, force quit MangaPad Test in the app switcher, and reopen it offline. The same title should appear once. Reconnect before testing browsing. The error label now separates series details from chapter-list failures. A 403 is a refusal and does not trigger a fallback.
+
+For BRScans, only a DNS failure on the API triggers a public website request. The fallback filters the titles listed on /mangas locally. A release labeled Site uses the page images listed on the public chapter page. The fallback cannot select other translations. Test counts on a known title.
 
 ### HTTPS options
 

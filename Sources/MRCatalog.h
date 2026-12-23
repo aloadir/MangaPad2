@@ -19,6 +19,8 @@ typedef NS_ENUM(NSInteger, MRStep) { MRSearch, MRDetails, MRChapters, MRImages }
 @interface MRMangaDexProvider : MRCatalog
 @end
 @interface MRBRScansProvider : MRCatalog
+- (NSURL *)publicURL;
+- (NSDictionary *)parsePublic:(NSData *)data;
 @end
 @interface MRWeebCentralProvider : MRCatalog
 @end

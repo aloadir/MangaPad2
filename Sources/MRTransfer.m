@@ -65,6 +65,10 @@ static size_t collect(char *ptr,size_t unit,size_t n,void *context) {
     }
     CURLMsg *msg=curl_multi_info_read(multi,&left);
     if (!msg || msg->msg!=CURLMSG_DONE) self.problem=@"Connection failed.";
+    else if (msg->data.result==CURLE_COULDNT_RESOLVE_HOST) {
+        self.dnsFailure=YES;
+        self.problem=@"Could not resolve the catalog hostname.";
+    }
     else if (msg->data.result==CURLE_PEER_FAILED_VERIFICATION)
         self.problem=@"Certificate refused. Check the iPad date and time.";
     else if (msg->data.result!=CURLE_OK) self.problem=[NSString stringWithUTF8String:curl_easy_strerror(msg->data.result)];
@@ -121,6 +125,8 @@ static size_t collect(char *ptr,size_t unit,size_t n,void *context) {
 }
 - (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task didCompleteWithError:(NSError *)error {
     [self.condition lock];
+    self.dnsFailure=[error.domain isEqual:NSURLErrorDomain] &&
+        (error.code==NSURLErrorCannotFindHost || error.code==NSURLErrorDNSLookupFailed);
     if (error && !self.problem) self.problem=(error.code<=-1200 && error.code>=-1206)?
         @"TLS failed. Check the iPad date and use the curl build.":error.localizedDescription;
     self.finished=YES;

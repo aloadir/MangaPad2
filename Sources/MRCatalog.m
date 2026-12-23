@@ -201,7 +201,80 @@ static NSString *relation(NSDictionary *d, NSString *type) {
 }
 @end
 
+static NSString *xmlString(xmlChar *s);
+static NSString *nodeTitle(xmlNodePtr node);
+static BOOL digits(NSString *s) {
+    return s.length && [s rangeOfCharacterFromSet:[[NSCharacterSet characterSetWithCharactersInString:@"0123456789"] invertedSet]].location==NSNotFound;
+}
 @implementation MRBRScansProvider
+// Only used when the JSON hostname fails to resolve. Never retry a denial.
+- (NSURL *)publicURL {
+    NSString *base=@"https://brscans.vercel.app";
+    if (self.step==MRSearch && self.page==1)
+        return [NSURL URLWithString:[base stringByAppendingString:@"/mangas"]];
+    NSString *key=str(self.item[@"id"]);
+    if (!digits(key)) return nil;
+    if (self.step==MRDetails)
+        return [NSURL URLWithString:[NSString stringWithFormat:@"%@/manga/%@",base,key]];
+    if (self.step==MRImages && [self.item[@"variant"] isEqual:@"Site"] && digits(str(self.item[@"seriesID"])))
+        return [NSURL URLWithString:[NSString stringWithFormat:@"%@/manga/%@/chapter/%@",base,self.item[@"seriesID"],key]];
+    return nil;
+}
+- (NSDictionary *)parsePublic:(NSData *)data {
+    if (!data.length || data.length>12000000 || !self.publicURL) return nil;
+    htmlDocPtr doc=htmlReadMemory(data.bytes,(int)data.length,NULL,"UTF-8",
+        HTML_PARSE_NONET|HTML_PARSE_NOERROR|HTML_PARSE_NOWARNING|HTML_PARSE_RECOVER);
+    if (!doc) return nil;
+    xmlXPathContextPtr ctx=xmlXPathNewContext(doc);
+    const char *query=self.step==MRImages?"//img[@src and @alt]":"//a[contains(@href,'/manga/')]";
+    xmlXPathObjectPtr obj=ctx?xmlXPathEvalExpression(BAD_CAST query,ctx):NULL;
+    xmlNodeSetPtr nodes=obj?obj->nodesetval:NULL;
+    NSMutableArray *rows=[NSMutableArray array];
+    NSMutableSet *seen=[NSMutableSet set];
+    NSURL *base=self.publicURL;
+    for (int i=0;nodes && i<nodes->nodeNr;i++) {
+        xmlNodePtr node=nodes->nodeTab[i];
+        if (self.step==MRImages) {
+            NSString *alt=xmlString(xmlGetProp(node,BAD_CAST "alt"));
+            if (![alt hasPrefix:@"Página "] && ![alt hasPrefix:@"Page "]) continue;
+            NSString *src=xmlString(xmlGetProp(node,BAD_CAST "src"));
+            NSURL *url=src.length?[NSURL URLWithString:src relativeToURL:base]:nil;
+            MRPage *image=url?page(rows.count,url.absoluteString,@{}):nil;
+            if (!image) { [rows removeAllObjects]; break; }
+            [rows addObject:image];
+            continue;
+        }
+        NSString *href=xmlString(xmlGetProp(node,BAD_CAST "href"));
+        NSURL *url=[NSURL URLWithString:href relativeToURL:base];
+        NSArray *path=url.pathComponents;
+        if (![url.host isEqual:base.host] || path.count<3 || ![path[1] isEqual:@"manga"]) continue;
+        NSString *key=path.lastObject;
+        if (!digits(key) || [seen containsObject:key]) continue;
+        NSString *name=nodeTitle(node);
+        if (!name.length) continue;
+        if (self.step==MRSearch && path.count==3) {
+            [seen addObject:key];
+            if (self.query.length && [name rangeOfString:self.query options:NSCaseInsensitiveSearch|NSDiacriticInsensitiveSearch].location==NSNotFound) continue;
+            [rows addObject:series(key,name,@"",@"")];
+        } else if (self.step==MRDetails && path.count==5 && [path[2] isEqual:self.item[@"id"]] &&
+                   [path[3] isEqual:@"chapter"]) {
+            [seen addObject:key];
+            NSMutableDictionary *release=[chapter(key,name,@"",@"Site") mutableCopy];
+            release[@"seriesID"]=path[2];
+            [rows addObject:release];
+        }
+    }
+    if (obj) xmlXPathFreeObject(obj);
+    if (ctx) xmlXPathFreeContext(ctx);
+    xmlFreeDoc(doc);
+    if (self.step==MRImages) return rows.count?pages(rows):nil;
+    if (!seen.count) return nil;
+    if (self.step==MRSearch) return result(rows,NO);
+    NSMutableDictionary *detail=[self.item mutableCopy];
+    detail[@"rows"]=rows;
+    return detail;
+}
+
 - (NSString *)path {
     if (self.step==MRSearch) return self.query.length ?
         [@"/manhwas/search/?query=" stringByAppendingString:escaped(self.query)] :

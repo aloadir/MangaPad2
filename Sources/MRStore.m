@@ -77,6 +77,20 @@ static NSMutableDictionary *decode(NSData *data) {
     _state[@"settings"][@"uiLang"]=language;
     [self changed];
 }
+// Search may supply only the Comick slug. After details load prefer the HID.
+// A slug can alias a provisional ID, but never two different known HIDs.
+- (BOOL)entry:(NSDictionary *)entry matches:(NSDictionary *)series source:(NSString *)source {
+    if (![entry[@"source"] isEqual:source]) return NO;
+    if ([entry[@"id"] isEqual:series[@"id"]]) return YES;
+    NSString *slug=series[@"slug"];
+    return [source isEqual:@"comick"] && slug.length && [entry[@"slug"] isEqual:slug] &&
+        ([entry[@"id"] isEqual:slug] || [series[@"id"] isEqual:slug]);
+}
+- (BOOL)hasFavorite:(NSDictionary *)series source:(NSString *)source {
+    for (NSDictionary *entry in _state[@"library"])
+        if ([self entry:entry matches:series source:source]) return YES;
+    return NO;
+}
 - (BOOL)favorite:(NSDictionary *)series source:(NSString *)source remove:(BOOL)remove {
     MRSeries *model=[MRSeries new];
     model.sourceId=source;
@@ -85,7 +99,7 @@ static NSMutableDictionary *decode(NSData *data) {
     if (!key || ![MRSourceRegistry sources][source] || ![series[@"title"] length]) return NO;
     NSMutableArray *library=_state[@"library"];
     for (NSDictionary *entry in library.copy)
-        if ([entry[@"key"] isEqual:key]) [library removeObject:entry];
+        if ([self entry:entry matches:series source:source]) [library removeObject:entry];
     if (!remove) [library insertObject:@{@"key":key,@"source":source,@"id":model.ident,
         @"title":series[@"title"],@"slug":series[@"slug"] ?: @"",@"kind":@"remote"} atIndex:0];
     [self changed];

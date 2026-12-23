@@ -44,9 +44,20 @@
                 return;
             }
             MRTransfer *transfer=[MRTransfer new];
-            NSData *body=[transfer fetch:request.url html:[key isEqual:@"weebcentral"]];
+            BOOL siteRelease=[key isEqual:@"brscans"] && request.step==MRImages && [request.item[@"variant"] isEqual:@"Site"];
+            NSData *body=siteRelease?nil:[transfer fetch:request.url html:[key isEqual:@"weebcentral"]];
+            NSDictionary *value=nil;
+            if ((siteRelease || transfer.dnsFailure) && [request isKindOfClass:MRBRScansProvider.class]) {
+                MRBRScansProvider *br=(MRBRScansProvider *)request;
+                NSURL *url=br.publicURL;
+                if (url) {
+                    transfer=[MRTransfer new];
+                    NSData *html=[transfer fetch:url html:YES];
+                    if (html) value=[br parsePublic:html];
+                    if (!value && !transfer.problem) transfer.problem=@"BRScans public page unavailable.";
+                }
+            } else if (body) value=[request parse:body];
             if (transfer.retry>0) MRPause(rate,NSProcessInfo.processInfo.systemUptime,transfer.retry);
-            NSDictionary *value=body?[request parse:body]:nil;
             NSString *problem=value?nil:(transfer.problem ?: @"Unexpected catalog response. Try again later.");
             [[NSOperationQueue mainQueue] addOperationWithBlock:^{done(value,problem);}];
         }

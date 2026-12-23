@@ -57,7 +57,8 @@ def build():
                 extra=["-DENABLE_TESTING=OFF","-DENABLE_PROGRAMS=OFF","-DMBEDTLS_FATAL_WARNINGS=OFF"]
             elif name=="curl":
                 extra=["-DBUILD_CURL_EXE=OFF","-DCURL_USE_MBEDTLS=ON","-DCURL_USE_OPENSSL=OFF",
-                       "-DCURL_USE_LIBPSL=OFF","-DCURL_ZLIB=ON","-DCURL_USE_LIBSSH2=OFF",
+                       "-DCURL_USE_LIBPSL=OFF","-DCURL_ZLIB=ON","-DZLIB_LIBRARY="+str(root/"lib/libz.a"),
+                       "-DZLIB_INCLUDE_DIR="+str(root/"include"),"-DCURL_USE_LIBSSH2=OFF",
                        "-DCURL_BROTLI=OFF","-DCURL_ZSTD=OFF","-DUSE_NGHTTP2=OFF",
                        "-DENABLE_THREADED_RESOLVER=ON","-DCURL_USE_PKGCONFIG=OFF",
                        "-DHAVE_CLOCK_GETTIME=0","-DHAVE_GETENTROPY=0","-DHAVE_GETRANDOM=0",
@@ -65,9 +66,22 @@ def build():
                 extra += ["-DCURL_DISABLE_"+p+"=ON" for p in
                           "DICT FILE FTP GOPHER IMAP LDAP LDAPS MQTT POP3 RTSP SMB SMTP TELNET TFTP WS".split()]
             else:
-                extra=["-DZLIB_BUILD_EXAMPLES=OFF","-DZLIB_BUILD_SHARED=OFF"]
+                extra=["-DZLIB_BUILD_EXAMPLES=OFF"]
             out=Path(tmp)/(name+"-build")
             run("cmake","-S",source,"-B",out,*options,*extra)
+            if name=="zlib":
+                # The pinned release declares both shared and static targets even
+                # on Generic. Build only the static one and normalize its name.
+                run("cmake","--build",out,"--target","zlibstatic","-j2")
+                (root/"include").mkdir(exist_ok=True)
+                (root/"lib").mkdir(exist_ok=True)
+                archive=out/"libzlibstatic.a"
+                if not archive.exists():
+                    archive=out/"libz.a"
+                shutil.copyfile(archive,root/"lib/libz.a")
+                shutil.copyfile(source/"zlib.h",root/"include/zlib.h")
+                shutil.copyfile(out/"zconf.h",root/"include/zconf.h")
+                continue
             run("cmake","--build",out,"-j2")
             run("cmake","--install",out)
         pem=Path(tmp)/"roots.pem"

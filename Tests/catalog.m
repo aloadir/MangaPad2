@@ -57,6 +57,22 @@ int main(void) {
         br.item=detail[@"rows"][1];
         assert([parse(br,MRImages,variants)[@"pages"] count]==0);
 
+        MRBRScansProvider *site=(MRBRScansProvider *)[MRCatalog catalog:@"brscans"];
+        site.query=@"genio";
+        assert([site.publicURL.absoluteString isEqual:@"https://brscans.vercel.app/mangas"]);
+        NSData *index=html(@"<a href='/manga/211'>O Gênio</a><a href='/manga/211'>Repeat</a><a href='/manga/200'>Other</a><a href='/manga/211/chapter/3'>Chapter</a>");
+        NSDictionary *matches=[site parsePublic:index];
+        assert([matches[@"rows"] count]==1);
+        site.item=matches[@"rows"][0];
+        site.step=MRDetails;
+        NSDictionary *book=[site parsePublic:html(@"<a href='/manga/211/chapter/3'>Ch 3</a><a href='/manga/2/chapter/4'>Other</a>")];
+        assert([book[@"rows"] count]==1);
+        site.item=book[@"rows"][0];
+        site.step=MRImages;
+        assert([site.publicURL.path isEqual:@"/manga/211/chapter/3"]);
+        assert([[site parsePublic:html(@"<img alt='Página 1' src='https://example.org/1.jpg'>")][@"pages"] count]==1);
+        assert(![site parsePublic:html(@"<html>Access denied</html>")]);
+
         MRCatalog *wc=[MRCatalog catalog:@"weebcentral"];
         NSData *links=html(@"<article><section><a href='/series/X/Example'><div>Tag</div><div>Example</div></a></section></article>");
         wc.item=[wc parse:links][@"rows"][0];
@@ -78,6 +94,15 @@ int main(void) {
         assert([s flush:NULL]);
         s=[[MRStore alloc] initWithFolder:dir error:NULL];
         assert([s.snapshot[@"library"] count]==1);
+        assert([s hasFavorite:search[@"rows"][0] source:@"comick"]);
+        assert(![s hasFavorite:search[@"rows"][0] source:@"mangadex"]);
+        NSDictionary *partial=@{@"id":@"00-title",@"slug":@"00-title",@"title":@"Example"};
+        assert([s hasFavorite:partial source:@"comick"]);
+        assert([s favorite:partial source:@"comick" remove:YES]);
+        assert([s favorite:partial source:@"comick" remove:NO]);
+        assert([s flush:NULL]);
+        s=[[MRStore alloc] initWithFolder:dir error:NULL];
+        assert([s hasFavorite:search[@"rows"][0] source:@"comick"]);
         assert([s favorite:search[@"rows"][0] source:@"comick" remove:YES]);
         assert([s.snapshot[@"library"] count]==0);
         assert([s flush:NULL]);

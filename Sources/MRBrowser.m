@@ -75,9 +75,7 @@ static NSDictionary *row(NSString *title, NSString *note, NSString *action) {
     [self presentViewController:a animated:YES completion:nil];
 }
 - (BOOL)saved {
-    for (NSDictionary *d in self.store.snapshot[@"library"])
-        if ([d[@"source"] isEqual:self.source] && [d[@"id"] isEqual:self.item[@"id"]]) return YES;
-    return NO;
+    return [self.store hasFavorite:self.item source:self.source];
 }
 - (void)refresh {
     NSDictionary *state=self.store.snapshot;
@@ -127,7 +125,7 @@ static NSDictionary *row(NSString *title, NSString *note, NSString *action) {
         if (self.screen==Details) {
             [rows addObject:row(self.item[@"title"],self.item[@"author"] ?: nameOf(self.source),nil)];
             if ([self.item[@"desc"] length]) [rows addObject:row([self en:@"About" pt:@"Sinopse"],self.item[@"desc"],nil)];
-            if ((!self.busy && !self.problem) || self.results.count || self.saved) {
+            if ([self.item[@"id"] length] && [self.item[@"title"] length]) {
                 NSString *save=self.saved?[self en:@"Remove from library" pt:@"Remover da biblioteca"]:[self en:@"Save" pt:@"Salvar"];
                 [rows addObject:row(save,nameOf(self.source),@"save")];
             }
@@ -186,11 +184,18 @@ static NSDictionary *row(NSString *title, NSString *note, NSString *action) {
             if (vc.navigationController.topViewController==vc) [vc alert:message];
             return;
         }
-        if (error) vc.problem=error;
+        if (error) {
+            NSString *stage=step==MRDetails?[vc en:@"Series details" pt:@"Detalhes da série"]:
+                step==MRChapters?[vc en:@"Chapter list" pt:@"Lista de capítulos"]:
+                [vc en:@"Search" pt:@"Busca"];
+            vc.problem=[NSString stringWithFormat:@"%@ · %@ — %@",nameOf(vc.source),stage,error];
+        }
         else {
             if (step==MRDetails) {
-                vc.item=response;
-                vc.title=response[@"title"];
+                NSMutableDictionary *detail=[response mutableCopy];
+                if (![detail[@"title"] length]) detail[@"title"]=vc.item[@"title"];
+                vc.item=detail;
+                vc.title=detail[@"title"];
                 if (!response[@"rows"]) { [vc load:MRChapters]; return; }
             }
             [vc.results addObjectsFromArray:response[@"rows"] ?: @[]];
@@ -212,8 +217,8 @@ static NSDictionary *row(NSString *title, NSString *note, NSString *action) {
 }
 - (void)tableView:(UITableView *)table didSelectRowAtIndexPath:(NSIndexPath *)path {
     [table deselectRowAtIndexPath:path animated:YES];
-    if (self.busy) return;
     NSString *action=self.rows[path.row][@"action"];
+    if (self.busy && ![action isEqual:@"save"]) return;
     NSDictionary *state=self.store.snapshot;
     if (!action.length) return;
     if ([action isEqual:@"browse"]) { self.tabBarController.selectedIndex=1; return; }
@@ -244,7 +249,10 @@ static NSDictionary *row(NSString *title, NSString *note, NSString *action) {
     }
     if ([action isEqual:@"save"]) {
         BOOL saved=self.saved;
-        if (![self.store favorite:self.item source:self.source remove:saved]) [self alert:@"Unable to change library."];
+        if (![self.store favorite:self.item source:self.source remove:saved]) {
+            [self alert:[self en:@"Unable to change library." pt:@"Falha ao alterar a biblioteca."]];
+            return;
+        }
     } else if (self.screen==Preferences) {
         NSDictionary *s=[self.store sourceSettings:self.source];
         id value=nil;

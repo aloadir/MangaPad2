@@ -26,7 +26,7 @@ class StageOne(unittest.TestCase):
             for name in ("library","sources","files","updates","settings"):
                 for tag in ("","@2x"):
                     self.assertTrue((binary.parent/(name+tag+".png")).is_file())
-            self.assertIn("2.0~stage3-1", (stage/"DEBIAN/control").read_text())
+            self.assertIn("2.0~stage3-2", (stage/"DEBIAN/control").read_text())
             for name in ("postinst", "postrm"):
                 script = stage / "DEBIAN" / name
                 subprocess.check_call(["sh", "-n", script])

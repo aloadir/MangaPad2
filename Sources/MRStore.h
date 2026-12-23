@@ -5,6 +5,7 @@
 @property(readonly) BOOL recovered;
 - (instancetype)initWithFolder:(NSString *)folder error:(NSError **)error;
 - (NSDictionary *)snapshot;
+- (BOOL)hasFavorite:(NSDictionary *)series source:(NSString *)source;
 - (BOOL)favorite:(NSDictionary *)series source:(NSString *)source remove:(BOOL)remove;
 - (void)setLanguage:(NSString *)language;
 - (NSDictionary *)sourceSettings:(NSString *)sourceId;
